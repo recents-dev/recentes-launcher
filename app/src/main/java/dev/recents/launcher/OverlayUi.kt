@@ -1,8 +1,13 @@
 package dev.recents.launcher
 
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ShapeDrawable
+import android.graphics.drawable.shapes.RectShape
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -10,6 +15,31 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+
+private fun vignetteBackground(): ShapeDrawable {
+    val factory = object : ShapeDrawable.ShaderFactory() {
+        override fun resize(width: Int, height: Int): Shader {
+            val cx = width / 2f
+            val cy = height * 0.45f
+            val r = width * 0.52f
+            val shader = RadialGradient(
+                cx, cy, r,
+                intArrayOf(
+                    Color.parseColor("#FF45484E"),
+                    Color.parseColor("#FF24262A"),
+                    Color.parseColor("#FF000000")
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            val m = Matrix()
+            m.setScale(1f, (height * 0.5f) / r, cx, cy)
+            shader.setLocalMatrix(m)
+            return shader
+        }
+    }
+    return ShapeDrawable(RectShape()).apply { shaderFactory = factory }
+}
 
 internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val matchP = FrameLayout.LayoutParams.MATCH_PARENT
@@ -24,10 +54,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val sidePad = (screenW - step) / 2
 
     val root = FrameLayout(this).apply {
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.parseColor("#FF1C2A3A"), Color.parseColor("#FF0D1015"))
-        )
+        background = vignetteBackground()
         clipChildren = false
         setOnClickListener { goHome() }
     }
