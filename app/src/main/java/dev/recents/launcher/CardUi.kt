@@ -138,8 +138,8 @@ internal fun applyDepth(scroll: HorizontalScrollView, row: LinearLayout, step: I
         val dx = (c.left + c.width / 2f) - center
         val a = abs(dx) / step
         val scrim = c.tag as? View
-        if (dx >= 0f) {
-            c.translationX = stackOffset(a) * cardW - dx
+        if (dx <= 0f) {
+            c.translationX = -stackOffset(a) * cardW - dx
             val s = maxOf(0.55f, 1f - 0.14f * a)
             c.scaleX = s
             c.scaleY = s
@@ -148,7 +148,7 @@ internal fun applyDepth(scroll: HorizontalScrollView, row: LinearLayout, step: I
         } else {
             val t = minOf(a, 1f)
             val exit = 1.4f * cardW * t + 0.3f * cardW * maxOf(0f, a - 1f)
-            c.translationX = -exit - dx
+            c.translationX = exit - dx
             val s = 1f - 0.06f * t
             c.scaleX = s
             c.scaleY = s
