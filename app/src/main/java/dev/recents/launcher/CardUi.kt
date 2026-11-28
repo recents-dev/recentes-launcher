@@ -101,6 +101,7 @@ internal fun RecentsService.attachGestures(card: View, pkg: String, onRemoved: (
                             .withEndAction {
                                 saveList(readList().filter { it != pkg })
                                 cachedVersion = listVersion
+                                closeRealTask(pkg)
                                 onRemoved(v)
                             }
                             .start()
@@ -136,13 +137,24 @@ internal fun applyDepth(scroll: HorizontalScrollView, row: LinearLayout, step: I
         val c = row.getChildAt(i)
         val dx = (c.left + c.width / 2f) - center
         val a = abs(dx) / step
-        val sign = if (dx < 0f) -1f else 1f
-        c.translationX = sign * stackOffset(a) * cardW - dx
-        val s = maxOf(0.55f, 1f - 0.14f * a)
-        c.scaleX = s
-        c.scaleY = s
-        c.translationZ = -a
-        (c.tag as? View)?.alpha = minOf(0.75f, 0.35f * a)
+        val scrim = c.tag as? View
+        if (dx >= 0f) {
+            c.translationX = stackOffset(a) * cardW - dx
+            val s = maxOf(0.55f, 1f - 0.14f * a)
+            c.scaleX = s
+            c.scaleY = s
+            c.translationZ = -a - 0.01f
+            scrim?.alpha = minOf(0.75f, 0.35f * a)
+        } else {
+            val t = minOf(a, 1f)
+            val exit = 1.4f * cardW * t + 0.3f * cardW * maxOf(0f, a - 1f)
+            c.translationX = -exit - dx
+            val s = 1f - 0.06f * t
+            c.scaleX = s
+            c.scaleY = s
+            c.translationZ = -a
+            scrim?.alpha = 0.3f * t
+        }
     }
 }
 
