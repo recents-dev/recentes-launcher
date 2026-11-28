@@ -63,7 +63,9 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
         empty.visibility = if (row.childCount == 0) View.VISIBLE else View.GONE
     }
 
-    val pkgs = readList().filter { isLaunchable(it) }
+    val pkgs = readList()
+        .filter { isLaunchable(it) }
+        .reversed()
     for (pkg in pkgs) {
         row.addView(
             buildCard(pkg, cardW, cardH, iconSize, slot) { v ->
@@ -89,11 +91,12 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
         if (needsScroll && row.width > 0) {
             needsScroll = false
-            scroll.scrollTo(0, 0)
+            scroll.scrollTo(row.width, 0)
         }
         applyDepth(scroll, row, step, cardW)
     }
     scrollRef = scroll
+    rowRef = row
     contentRef = content
 
     val clearBtn = TextView(this).apply {
