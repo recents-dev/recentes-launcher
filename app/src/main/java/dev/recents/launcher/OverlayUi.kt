@@ -19,7 +19,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val cardH = (cardW * 2.11f).toInt()
     val iconSize = dp(60)
     val pageH = cardH + iconSize / 2
-    val step = (cardW * 0.36f).toInt()
+    val step = (cardW * 0.7f).toInt()
     val slot = (step - cardW) / 2
     val sidePad = (screenW - step) / 2
 
@@ -63,9 +63,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
         empty.visibility = if (row.childCount == 0) View.VISIBLE else View.GONE
     }
 
-    val pkgs = readList()
-        .filter { isLaunchable(it) }
-        .reversed()
+    val pkgs = readList().filter { isLaunchable(it) }
     for (pkg in pkgs) {
         row.addView(
             buildCard(pkg, cardW, cardH, iconSize, slot) { v ->
@@ -91,12 +89,11 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
         if (needsScroll && row.width > 0) {
             needsScroll = false
-            scroll.scrollTo(row.width, 0)
+            scroll.scrollTo(0, 0)
         }
         applyDepth(scroll, row, step, cardW)
     }
     scrollRef = scroll
-    rowRef = row
     contentRef = content
 
     val clearBtn = TextView(this).apply {
@@ -112,7 +109,8 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
         }
         setOnClickListener {
             saveList(emptyList())
-            goHome()
+            closeAllReal()
+            postDelayed({ goHome() }, 250)
         }
     }
 
