@@ -57,7 +57,8 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val cardW = (screenW * 0.68f).toInt()
     val cardH = (cardW * 2.11f).toInt()
     val iconSize = dp(48)
-    val pageH = cardH + iconSize / 2
+    val headerH = dp(78)
+    val pageH = cardH + headerH
     val step = (cardW * 0.95f).toInt()
     val slot = (step - cardW) / 2
     val sidePad = (screenW - step) / 2
@@ -104,7 +105,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
         .reversed()
     for (pkg in pkgs) {
         row.addView(
-            buildCard(pkg, cardW, cardH, iconSize, slot) { v ->
+            buildCard(pkg, cardW, cardH, iconSize, headerH, slot) { v ->
                 row.removeView(v)
                 updateEmpty()
                 scroll.post { applyDepth(scroll, row, step, cardW) }
@@ -138,11 +139,11 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val clearBtn = TextView(this).apply {
         text = "Fechar tudo"
         setTextColor(Color.WHITE)
-        textSize = 18f
+        textSize = 16f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         background = GradientDrawable().apply {
-            cornerRadius = dp(30).toFloat()
+            cornerRadius = dp(26).toFloat()
             setColor(Color.TRANSPARENT)
             setStroke(dp(1), Color.parseColor("#66FFFFFF"))
         }
@@ -157,17 +158,17 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     content.addView(
         scroll,
         FrameLayout.LayoutParams(matchP, pageH).apply {
-            topMargin = (screenH * 0.12f).toInt() - iconSize / 2
+            topMargin = (screenH * 0.15f).toInt() - headerH
         }
     )
     content.addView(
         clearBtn,
         FrameLayout.LayoutParams(
-            (screenW * 0.53f).toInt(),
-            dp(52),
+            (screenW * 0.46f).toInt(),
+            dp(44),
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            bottomMargin = (screenH * 0.125f).toInt()
+            bottomMargin = (screenH * 0.11f).toInt()
         }
     )
     return root
