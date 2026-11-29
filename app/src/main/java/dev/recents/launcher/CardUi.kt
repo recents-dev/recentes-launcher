@@ -2,6 +2,7 @@ package dev.recents.launcher
 
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -11,6 +12,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import kotlin.math.abs
 
 internal fun RecentsService.buildCard(
@@ -40,6 +42,23 @@ internal fun RecentsService.buildCard(
     body.addView(
         ImageView(this).apply { setImageDrawable(iconOf(pkg)) },
         FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER)
+    )
+    val name = TextView(this).apply {
+        text = labelOf(pkg)
+        setTextColor(Color.WHITE)
+        textSize = 13f
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER
+        setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+    }
+    body.addView(
+        name,
+        FrameLayout.LayoutParams(
+            cardW - dp(32),
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply { topMargin = half + dp(4) }
     )
     val scrim = View(this).apply {
         setBackgroundColor(Color.BLACK)
@@ -124,10 +143,10 @@ internal fun RecentsService.attachGestures(card: View, pkg: String, onRemoved: (
 
 private fun stackOffset(a: Float): Float {
     return when {
-        a <= 1f -> 0.29f * a
-        a <= 2f -> 0.29f + 0.165f * (a - 1f)
-        a <= 3f -> 0.455f + 0.115f * (a - 2f)
-        else -> 0.57f + 0.05f * (a - 3f)
+        a <= 1f -> 0.27f * a
+        a <= 2f -> 0.27f + 0.15f * (a - 1f)
+        a <= 3f -> 0.42f + 0.105f * (a - 2f)
+        else -> 0.525f + 0.05f * (a - 3f)
     }
 }
 
