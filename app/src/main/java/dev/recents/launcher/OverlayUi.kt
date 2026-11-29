@@ -1,5 +1,6 @@
 package dev.recents.launcher
 
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.RadialGradient
@@ -15,6 +16,14 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+
+private const val FLING_FACTOR = 0.4f
+
+private class SlowScrollView(context: Context) : HorizontalScrollView(context) {
+    override fun fling(velocityX: Int) {
+        super.fling((velocityX * FLING_FACTOR).toInt())
+    }
+}
 
 private fun vignetteBackground(): ShapeDrawable {
     val factory = object : ShapeDrawable.ShaderFactory() {
@@ -45,11 +54,11 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val matchP = FrameLayout.LayoutParams.MATCH_PARENT
     val wrapP = FrameLayout.LayoutParams.WRAP_CONTENT
 
-    val cardW = (screenW * 0.625f).toInt()
+    val cardW = (screenW * 0.68f).toInt()
     val cardH = (cardW * 2.11f).toInt()
-    val iconSize = dp(60)
+    val iconSize = dp(48)
     val pageH = cardH + iconSize / 2
-    val step = (cardW * 0.7f).toInt()
+    val step = (cardW * 0.95f).toInt()
     val slot = (step - cardW) / 2
     val sidePad = (screenW - step) / 2
 
@@ -77,7 +86,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
         setOnClickListener { goHome() }
     }
 
-    val scroll = HorizontalScrollView(this).apply {
+    val scroll = SlowScrollView(this).apply {
         isHorizontalScrollBarEnabled = false
         overScrollMode = View.OVER_SCROLL_NEVER
         clipChildren = false
@@ -148,7 +157,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     content.addView(
         scroll,
         FrameLayout.LayoutParams(matchP, pageH).apply {
-            topMargin = (screenH * 0.1475f).toInt() - iconSize / 2
+            topMargin = (screenH * 0.12f).toInt() - iconSize / 2
         }
     )
     content.addView(
@@ -158,7 +167,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
             dp(52),
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            bottomMargin = (screenH * 0.16f).toInt()
+            bottomMargin = (screenH * 0.125f).toInt()
         }
     )
     return root
