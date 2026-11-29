@@ -15,18 +15,20 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
 
+internal class CardParts(val scrim: View, val header: View)
+
 internal fun RecentsService.buildCard(
     pkg: String,
     cardW: Int,
     cardH: Int,
     iconSize: Int,
+    headerH: Int,
     slot: Int,
     onRemoved: (View) -> Unit
 ): View {
-    val half = iconSize / 2
     val page = FrameLayout(this).apply {
         clipChildren = false
-        layoutParams = LinearLayout.LayoutParams(cardW, cardH + half).apply {
+        layoutParams = LinearLayout.LayoutParams(cardW, cardH + headerH).apply {
             setMargins(slot, 0, slot, 0)
         }
     }
@@ -43,23 +45,6 @@ internal fun RecentsService.buildCard(
         ImageView(this).apply { setImageDrawable(iconOf(pkg)) },
         FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER)
     )
-    val name = TextView(this).apply {
-        text = labelOf(pkg)
-        setTextColor(Color.WHITE)
-        textSize = 13f
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-        gravity = Gravity.CENTER
-        setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
-    }
-    body.addView(
-        name,
-        FrameLayout.LayoutParams(
-            cardW - dp(32),
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ).apply { topMargin = half + dp(4) }
-    )
     val scrim = View(this).apply {
         setBackgroundColor(Color.BLACK)
         alpha = 0f
@@ -71,14 +56,40 @@ internal fun RecentsService.buildCard(
             FrameLayout.LayoutParams.MATCH_PARENT
         )
     )
-    page.addView(body, FrameLayout.LayoutParams(cardW, cardH).apply { topMargin = half })
+    page.addView(body, FrameLayout.LayoutParams(cardW, cardH).apply { topMargin = headerH })
 
-    page.addView(
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+    }
+    header.addView(
         ImageView(this).apply { setImageDrawable(iconOf(pkg)) },
-        FrameLayout.LayoutParams(iconSize, iconSize, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        LinearLayout.LayoutParams(iconSize, iconSize)
+    )
+    header.addView(
+        TextView(this).apply {
+            text = labelOf(pkg)
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+        },
+        LinearLayout.LayoutParams(cardW - dp(32), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(2)
+        }
+    )
+    page.addView(
+        header,
+        FrameLayout.LayoutParams(
+            cardW,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        )
     )
 
-    page.tag = scrim
+    page.tag = CardParts(scrim, header)
     attachGestures(page, pkg, onRemoved)
     return page
 }
@@ -156,14 +167,15 @@ internal fun applyDepth(scroll: HorizontalScrollView, row: LinearLayout, step: I
         val c = row.getChildAt(i)
         val dx = (c.left + c.width / 2f) - center
         val a = abs(dx) / step
-        val scrim = c.tag as? View
+        val parts = c.tag as? CardParts
         if (dx <= 0f) {
             c.translationX = -stackOffset(a) * cardW - dx
             val s = maxOf(0.55f, 1f - 0.14f * a)
             c.scaleX = s
             c.scaleY = s
             c.translationZ = -a - 0.01f
-            scrim?.alpha = minOf(0.75f, 0.35f * a)
+            parts?.scrim?.alpha = minOf(0.75f, 0.35f * a)
+            parts?.header?.alpha = maxOf(0f, 1f - 1.6f * a)
         } else {
             val t = minOf(a, 1f)
             val exit = 1.4f * cardW * t + 0.3f * cardW * maxOf(0f, a - 1f)
@@ -172,7 +184,8 @@ internal fun applyDepth(scroll: HorizontalScrollView, row: LinearLayout, step: I
             c.scaleX = s
             c.scaleY = s
             c.translationZ = -a
-            scrim?.alpha = 0.3f * t
+            parts?.scrim?.alpha = 0.3f * t
+            parts?.header?.alpha = maxOf(0f, 1f - 1.6f * a)
         }
     }
 }
