@@ -70,7 +70,7 @@ internal fun RecentsService.buildCard(
         TextView(this).apply {
             text = labelOf(pkg)
             setTextColor(Color.WHITE)
-            textSize = 13f
+            textSize = 11f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
