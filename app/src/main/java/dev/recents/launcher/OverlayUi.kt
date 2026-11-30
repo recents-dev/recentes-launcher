@@ -1,5 +1,6 @@
 package dev.recents.launcher
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Matrix
@@ -22,6 +23,43 @@ private const val FLING_FACTOR = 0.4f
 private class SlowScrollView(context: Context) : HorizontalScrollView(context) {
     override fun fling(velocityX: Int) {
         super.fling((velocityX * FLING_FACTOR).toInt())
+    }
+}
+
+private const val VEIL_ALPHA = 120
+private const val PROMOTE_DELAY = 190L
+private const val PROMOTE_TIME = 120L
+
+private class StagedFrame(context: Context) : FrameLayout(context) {
+    var inner: View? = null
+    private var animator: ValueAnimator? = null
+    private val promote = Runnable { startPromotion() }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        background?.alpha = VEIL_ALPHA
+        inner?.animate()?.cancel()
+        inner?.alpha = 0f
+        removeCallbacks(promote)
+        postDelayed(promote, PROMOTE_DELAY)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(promote)
+        animator?.cancel()
+        inner?.animate()?.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    private fun startPromotion() {
+        inner?.animate()?.alpha(1f)?.setDuration(PROMOTE_TIME)?.start()
+        val bg = background ?: return
+        animator?.cancel()
+        animator = ValueAnimator.ofInt(VEIL_ALPHA, 255).apply {
+            duration = PROMOTE_TIME
+            addUpdateListener { bg.alpha = it.animatedValue as Int }
+            start()
+        }
     }
 }
 
@@ -63,13 +101,14 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val slot = (step - cardW) / 2
     val sidePad = (screenW - step) / 2
 
-    val root = FrameLayout(this).apply {
+    val root = StagedFrame(this).apply {
         background = vignetteBackground()
         clipChildren = false
         setOnClickListener { goHome() }
     }
     val content = FrameLayout(this).apply { clipChildren = false }
     root.addView(content, FrameLayout.LayoutParams(matchP, matchP))
+    root.inner = content
 
     val empty = TextView(this).apply {
         text = "Nenhum app recente"
