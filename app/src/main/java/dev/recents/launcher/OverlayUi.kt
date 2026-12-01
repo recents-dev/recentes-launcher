@@ -26,18 +26,21 @@ private class SlowScrollView(context: Context) : HorizontalScrollView(context) {
     }
 }
 
-private const val VEIL_ALPHA = 120
-private const val PROMOTE_DELAY = 190L
+private const val VEIL_ALPHA = 170
+private const val PROMOTE_DELAY = 130L
 private const val PROMOTE_TIME = 120L
 
 private class StagedFrame(context: Context) : FrameLayout(context) {
     var inner: View? = null
+    var layer: FrameLayout? = null
     private var animator: ValueAnimator? = null
     private val promote = Runnable { startPromotion() }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         background?.alpha = VEIL_ALPHA
+        layer?.visibility = View.GONE
+        layer?.removeAllViews()
         inner?.animate()?.cancel()
         inner?.alpha = 0f
         removeCallbacks(promote)
@@ -95,7 +98,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val cardW = (screenW * 0.68f).toInt()
     val cardH = (cardW * 2.11f).toInt()
     val iconSize = dp(48)
-    val headerH = dp(78)
+    val headerH = dp(56)
     val pageH = cardH + headerH
     val step = (cardW * 0.95f).toInt()
     val slot = (step - cardW) / 2
@@ -109,6 +112,17 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val content = FrameLayout(this).apply { clipChildren = false }
     root.addView(content, FrameLayout.LayoutParams(matchP, matchP))
     root.inner = content
+
+    val menuLayer = FrameLayout(this).apply {
+        visibility = View.GONE
+        setBackgroundColor(Color.parseColor("#55000000"))
+        setOnClickListener {
+            visibility = View.GONE
+            removeAllViews()
+        }
+    }
+    root.addView(menuLayer, FrameLayout.LayoutParams(matchP, matchP))
+    root.layer = menuLayer
 
     val empty = TextView(this).apply {
         text = "Nenhum app recente"
@@ -144,7 +158,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
         .reversed()
     for (pkg in pkgs) {
         row.addView(
-            buildCard(pkg, cardW, cardH, iconSize, headerH, slot) { v ->
+            buildCard(pkg, cardW, cardH, iconSize, headerH, slot, { p, pg -> showAppMenu(menuLayer, pg, p) }) { v ->
                 row.removeView(v)
                 updateEmpty()
                 scroll.post { applyDepth(scroll, row, step, cardW) }
@@ -187,8 +201,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
             setStroke(dp(1), Color.parseColor("#66FFFFFF"))
         }
         setOnClickListener {
-            saveList(emptyList())
-            closeAllReal()
+            closeAllUnlocked()
             postDelayed({ goHome() }, 250)
         }
     }
