@@ -2,7 +2,6 @@ package dev.recents.launcher
 
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -15,7 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
 
-internal class CardParts(val scrim: View, val header: View)
+internal class CardParts(val scrim: View, val header: View, val lock: View)
 
 internal fun RecentsService.buildCard(
     pkg: String,
@@ -24,6 +23,7 @@ internal fun RecentsService.buildCard(
     iconSize: Int,
     headerH: Int,
     slot: Int,
+    onMenu: (String, View) -> Unit,
     onRemoved: (View) -> Unit
 ): View {
     val page = FrameLayout(this).apply {
@@ -45,6 +45,22 @@ internal fun RecentsService.buildCard(
         ImageView(this).apply { setImageDrawable(iconOf(pkg)) },
         FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER)
     )
+    val lock = TextView(this).apply {
+        text = "\uD83D\uDD12"
+        textSize = 20f
+        visibility = if (isLocked(pkg)) View.VISIBLE else View.GONE
+    }
+    body.addView(
+        lock,
+        FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END
+        ).apply {
+            topMargin = dp(12)
+            rightMargin = dp(14)
+        }
+    )
     val scrim = View(this).apply {
         setBackgroundColor(Color.BLACK)
         alpha = 0f
@@ -63,22 +79,13 @@ internal fun RecentsService.buildCard(
         gravity = Gravity.CENTER_HORIZONTAL
     }
     header.addView(
-        ImageView(this).apply { setImageDrawable(iconOf(pkg)) },
-        LinearLayout.LayoutParams(iconSize, iconSize)
-    )
-    header.addView(
-        TextView(this).apply {
-            text = labelOf(pkg)
-            setTextColor(Color.WHITE)
-            textSize = 11f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER
-            setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+        ImageView(this).apply {
+            setImageDrawable(iconOf(pkg))
+            setOnClickListener {
+                if (header.alpha > 0.5f) onMenu(pkg, page)
+            }
         },
-        LinearLayout.LayoutParams(cardW - dp(32), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(2)
-        }
+        LinearLayout.LayoutParams(iconSize, iconSize)
     )
     page.addView(
         header,
@@ -89,7 +96,7 @@ internal fun RecentsService.buildCard(
         )
     )
 
-    page.tag = CardParts(scrim, header)
+    page.tag = CardParts(scrim, header, lock)
     attachGestures(page, pkg, onRemoved)
     return page
 }
@@ -123,7 +130,7 @@ internal fun RecentsService.attachGestures(card: View, pkg: String, onRemoved: (
             }
             MotionEvent.ACTION_UP -> {
                 if (dragging) {
-                    if (v.translationY < -v.height * 0.2f) {
+                    if (v.translationY < -v.height * 0.2f && !isLocked(pkg)) {
                         v.animate()
                             .translationY(-v.height.toFloat())
                             .alpha(0f)
@@ -229,4 +236,3 @@ internal fun snapToNearest(scroll: HorizontalScrollView, row: LinearLayout) {
     if (bestDist > 2f) {
         scroll.smoothScrollTo((best - scroll.width / 2f).toInt().coerceAtLeast(0), 0)
     }
-}
