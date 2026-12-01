@@ -311,7 +311,7 @@ class RecentsService : AccessibilityService() {
         handler.postDelayed(settleRunnable, 150)
     }
 
-    internal fun openApp(pkg: String) {
+    internal fun openApp(pkg: String, custom: Intent? = null, waitPkg: String = pkg) {
         val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         dismissed = true
