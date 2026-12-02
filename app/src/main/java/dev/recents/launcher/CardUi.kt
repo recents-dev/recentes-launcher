@@ -236,3 +236,4 @@ internal fun snapToNearest(scroll: HorizontalScrollView, row: LinearLayout) {
     if (bestDist > 2f) {
         scroll.smoothScrollTo((best - scroll.width / 2f).toInt().coerceAtLeast(0), 0)
     }
+}
