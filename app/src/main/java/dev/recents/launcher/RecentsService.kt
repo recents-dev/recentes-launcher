@@ -312,10 +312,10 @@ class RecentsService : AccessibilityService() {
     }
 
     internal fun openApp(pkg: String, custom: Intent? = null, waitPkg: String = pkg) {
-        val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return
+        val intent = custom ?: packageManager.getLaunchIntentForPackage(pkg) ?: return
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         dismissed = true
-        pendingPkg = pkg
+        pendingPkg = waitPkg
         blockShowUntil = System.currentTimeMillis() + 900
         contentRef?.visibility = View.INVISIBLE
         try {
