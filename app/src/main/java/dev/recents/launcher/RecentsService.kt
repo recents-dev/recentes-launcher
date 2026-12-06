@@ -82,6 +82,7 @@ class RecentsService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        thumbInit()
         handler.postDelayed(prebuildRunnable, 500)
     }
 
@@ -104,6 +105,11 @@ class RecentsService : AccessibilityService() {
             return
         }
 
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (pkg != "com.android.systemui" && isLaunchable(pkg)) thumbTouch(pkg, false)
+            return
+        }
+
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (pkg == "com.android.systemui") return
 
@@ -122,6 +128,7 @@ class RecentsService : AccessibilityService() {
 
         if (!isLaunchable(pkg)) return
         addRecent(pkg)
+        thumbTouch(pkg, true)
     }
 
     override fun onInterrupt() {}
@@ -360,6 +367,7 @@ class RecentsService : AccessibilityService() {
             .edit()
             .putString("list", list.joinToString("\n"))
             .apply()
+        thumbPurge(list)
     }
 
     private fun log(body: String) {
