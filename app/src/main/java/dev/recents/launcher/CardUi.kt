@@ -14,7 +14,14 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
 
-internal class CardParts(val scrim: View, val header: View, val lock: View)
+internal class CardParts(
+    val pkg: String,
+    val scrim: View,
+    val header: View,
+    val lock: View,
+    val thumb: ImageView,
+    val placeholder: View
+)
 
 internal fun RecentsService.buildCard(
     pkg: String,
@@ -41,9 +48,23 @@ internal fun RecentsService.buildCard(
         outlineProvider = ViewOutlineProvider.BACKGROUND
         clipToOutline = true
     }
+    val cached = Thumbs.cache[pkg]
+    val placeholder = ImageView(this).apply {
+        setImageDrawable(iconOf(pkg))
+        visibility = if (cached != null) View.GONE else View.VISIBLE
+    }
+    body.addView(placeholder, FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER))
+    val thumb = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        if (cached != null) setImageBitmap(cached)
+        visibility = if (cached != null) View.VISIBLE else View.GONE
+    }
     body.addView(
-        ImageView(this).apply { setImageDrawable(iconOf(pkg)) },
-        FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER)
+        thumb,
+        FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
     )
     val lock = TextView(this).apply {
         text = "\uD83D\uDD12"
@@ -96,7 +117,7 @@ internal fun RecentsService.buildCard(
         )
     )
 
-    page.tag = CardParts(scrim, header, lock)
+    page.tag = CardParts(pkg, scrim, header, lock, thumb, placeholder)
     attachGestures(page, pkg, onRemoved)
     return page
 }
