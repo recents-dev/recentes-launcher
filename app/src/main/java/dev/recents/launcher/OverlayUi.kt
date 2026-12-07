@@ -95,7 +95,7 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
     val matchP = FrameLayout.LayoutParams.MATCH_PARENT
     val wrapP = FrameLayout.LayoutParams.WRAP_CONTENT
 
-    val cardW = (screenW * 0.68f).toInt()
+    val cardW = (screenW * 0.65f).toInt()
     val cardH = (cardW * 2.11f).toInt()
     val iconSize = dp(48)
     val headerH = dp(56)
