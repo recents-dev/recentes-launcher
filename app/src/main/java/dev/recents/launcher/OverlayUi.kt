@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -26,19 +27,22 @@ private class SlowScrollView(context: Context) : HorizontalScrollView(context) {
     }
 }
 
-private const val VEIL_ALPHA = 170
-private const val PROMOTE_DELAY = 130L
-private const val PROMOTE_TIME = 120L
+private const val VEIL_ALPHA = 235
+private const val PROMOTE_DELAY = 40L
+private const val PROMOTE_TIME = 100L
 
 private class StagedFrame(context: Context) : FrameLayout(context) {
     var inner: View? = null
     var layer: FrameLayout? = null
+    var extra: View? = null
     private var animator: ValueAnimator? = null
     private val promote = Runnable { startPromotion() }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         background?.alpha = VEIL_ALPHA
+        extra?.animate()?.cancel()
+        extra?.alpha = VEIL_ALPHA / 255f
         layer?.visibility = View.GONE
         layer?.removeAllViews()
         inner?.animate()?.cancel()
@@ -51,11 +55,13 @@ private class StagedFrame(context: Context) : FrameLayout(context) {
         removeCallbacks(promote)
         animator?.cancel()
         inner?.animate()?.cancel()
+        extra?.animate()?.cancel()
         super.onDetachedFromWindow()
     }
 
     private fun startPromotion() {
         inner?.animate()?.alpha(1f)?.setDuration(PROMOTE_TIME)?.start()
+        extra?.animate()?.alpha(1f)?.setDuration(PROMOTE_TIME)?.start()
         val bg = background ?: return
         animator?.cancel()
         animator = ValueAnimator.ofInt(VEIL_ALPHA, 255).apply {
@@ -109,6 +115,24 @@ internal fun RecentsService.buildOverlayView(screenW: Int, screenH: Int): View {
         clipChildren = false
         setOnClickListener { goHome() }
     }
+
+    val homeBmp = Thumbs.home
+    val wall = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        if (homeBmp != null) setImageBitmap(homeBmp)
+        visibility = if (homeBmp != null) View.VISIBLE else View.GONE
+    }
+    val dim = View(this).apply { setBackgroundColor(Color.parseColor("#73000000")) }
+    val wallGroup = FrameLayout(this).apply {
+        visibility = if (homeBmp != null) View.VISIBLE else View.GONE
+    }
+    wallGroup.addView(wall, FrameLayout.LayoutParams(matchP, matchP))
+    wallGroup.addView(dim, FrameLayout.LayoutParams(matchP, matchP))
+    root.addView(wallGroup, FrameLayout.LayoutParams(matchP, matchP))
+    root.extra = wallGroup
+    Thumbs.wall = wall
+    Thumbs.wallGroup = wallGroup
+
     val content = FrameLayout(this).apply { clipChildren = false }
     root.addView(content, FrameLayout.LayoutParams(matchP, matchP))
     root.inner = content
