@@ -76,8 +76,8 @@ class RecentsService : AccessibilityService() {
         const val PANEL_ID = "com.motorola.launcher3:id/overview_panel"
         const val CLEAR_ID = "com.motorola.launcher3:id/action_clear_all"
         const val ANY = "*"
-        const val SHOW_DELAY = 20L
-        const val SHOW_FADE = 70L
+        const val SHOW_DELAY = 0L
+        const val SHOW_FADE = 60L
     }
 
     override fun onServiceConnected() {
@@ -92,6 +92,7 @@ class RecentsService : AccessibilityService() {
         if (pkg == packageName) return
 
         if (pkg == LAUNCHER) {
+            Thumbs.pauseUntil = System.currentTimeMillis() + 1500
             if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                 val cls = e.className?.toString() ?: ""
                 log("[launcher-janela] ${cls.substringAfterLast('.')}")
@@ -125,6 +126,11 @@ class RecentsService : AccessibilityService() {
         }
 
         log("$pkg\n    ${e.className ?: "?"}")
+
+        if (pkg in homePkgs) {
+            homeTouch(pkg)
+            return
+        }
 
         if (!isLaunchable(pkg)) return
         addRecent(pkg)
