@@ -10,12 +10,14 @@ import android.os.Looper
 import android.os.PowerManager
 import android.view.Display
 import android.view.View
+import android.widget.ImageView
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 private const val THUMB_W = 480
+private const val HOME_W = 96
 
 internal object Thumbs {
     val cache = ConcurrentHashMap<String, Bitmap>()
@@ -26,7 +28,13 @@ internal object Thumbs {
     var scheduled = false
     var extraShot = false
     var lastShot = 0L
+    var pauseUntil = 0L
+    @Volatile var home: Bitmap? = null
+    var wall: ImageView? = null
+    var wallGroup: View? = null
+    var homePkg: String? = null
     val run = Runnable { svc?.thumbShoot() }
+    val homeRun = Runnable { svc?.homeShoot() }
 }
 
 private fun RecentsService.thumbDir(): File {
@@ -39,6 +47,11 @@ internal fun RecentsService.thumbInit() {
     Thumbs.svc = this
     Thumbs.exec.execute {
         try {
+            val hf = File(filesDir, "home.jpg")
+            if (hf.exists()) {
+                val hb = BitmapFactory.decodeFile(hf.absolutePath)
+                if (hb != null) Thumbs.home = hb
+            }
             val keep = readList().toSet()
             val files = thumbDir().listFiles() ?: return@execute
             for (f in files) {
@@ -86,11 +99,17 @@ internal fun RecentsService.thumbTouch(pkg: String, opened: Boolean) {
     if (Thumbs.scheduled) return
     Thumbs.scheduled = true
     val since = System.currentTimeMillis() - Thumbs.lastShot
-    Thumbs.main.postDelayed(Thumbs.run, maxOf(1500L, 3500L - since))
+    Thumbs.main.postDelayed(Thumbs.run, maxOf(2500L, 5000L - since))
 }
 
 internal fun RecentsService.thumbShoot() {
     Thumbs.scheduled = false
+    val now = System.currentTimeMillis()
+    if (now < Thumbs.pauseUntil) {
+        Thumbs.scheduled = true
+        Thumbs.main.postDelayed(Thumbs.run, Thumbs.pauseUntil - now + 200)
+        return
+    }
     val target = Thumbs.target ?: return
     try {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -182,6 +201,135 @@ private fun RecentsService.thumbApply(pkg: String, bmp: Bitmap) {
             parts.thumb.setImageBitmap(bmp)
             parts.thumb.visibility = View.VISIBLE
             parts.placeholder.visibility = View.GONE
+        }
+    }
+}
+
+internal fun RecentsService.homeTouch(pkg: String) {
+    Thumbs.svc = this
+    Thumbs.homePkg = pkg
+    Thumbs.main.removeCallbacks(Thumbs.homeRun)
+    Thumbs.main.postDelayed(Thumbs.homeRun, 900)
+}
+
+internal fun RecentsService.homeShoot() {
+    val now = System.currentTimeMillis()
+    if (now < Thumbs.pauseUntil) {
+        Thumbs.main.postDelayed(Thumbs.homeRun, Thumbs.pauseUntil - now + 200)
+        return
+    }
+    val hp = Thumbs.homePkg ?: return
+    try {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!pm.isInteractive) return
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != hp) return
+    } catch (ex: Exception) {
+        return
+    }
+    takeScreenshot(
+        Display.DEFAULT_DISPLAY,
+        Thumbs.exec,
+        object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                handleHome(result)
+            }
+
+            override fun onFailure(errorCode: Int) {
+                dbg("[fundo] falhou codigo=$errorCode")
+            }
+        }
+    )
+}
+
+private fun RecentsService.handleHome(result: AccessibilityService.ScreenshotResult) {
+    try {
+        val buffer = result.hardwareBuffer
+        val hw = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+        if (hw == null) {
+            buffer.close()
+            return
+        }
+        val sw = hw.copy(Bitmap.Config.ARGB_8888, false)
+        hw.recycle()
+        buffer.close()
+        if (sw == null) return
+
+        val s1 = 270f / sw.width
+        val m1 = Matrix()
+        m1.setScale(s1, s1)
+        val mid = Bitmap.createBitmap(sw, 0, 0, sw.width, sw.height, m1, true)
+        sw.recycle()
+
+        val s2 = HOME_W.toFloat() / mid.width
+        val m2 = Matrix()
+        m2.setScale(s2, s2)
+        val small = Bitmap.createBitmap(mid, 0, 0, mid.width, mid.height, m2, true)
+        mid.recycle()
+
+        if (isBlank(small)) {
+            small.recycle()
+            return
+        }
+
+        val blurred = boxBlur(small, 3, 2)
+        small.recycle()
+
+        try {
+            val file = File(filesDir, "home.jpg")
+            FileOutputStream(file).use { blurred.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        } catch (ex: Exception) {
+        }
+
+        val first = Thumbs.home == null
+        Thumbs.home = blurred
+        if (first) dbg("[fundo] primeiro fundo capturado")
+        Thumbs.main.post {
+            Thumbs.wall?.setImageBitmap(blurred)
+            Thumbs.wall?.visibility = View.VISIBLE
+            Thumbs.wallGroup?.visibility = View.VISIBLE
+        }
+    } catch (ex: Exception) {
+        dbg("[fundo] erro: ${ex.javaClass.simpleName}")
+    }
+}
+
+private fun boxBlur(src: Bitmap, radius: Int, passes: Int): Bitmap {
+    val w = src.width
+    val h = src.height
+    val a = IntArray(w * h)
+    src.getPixels(a, 0, w, 0, 0, w, h)
+    val b = IntArray(w * h)
+    for (n in 0 until passes) {
+        blurPass(a, b, w, h, radius, true)
+        blurPass(b, a, w, h, radius, false)
+    }
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    out.setPixels(a, 0, w, 0, 0, w, h)
+    return out
+}
+
+private fun blurPass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+    val lines = if (horizontal) h else w
+    val len = if (horizontal) w else h
+    for (line in 0 until lines) {
+        for (i in 0 until len) {
+            var sr = 0
+            var sg = 0
+            var sb = 0
+            var cnt = 0
+            for (k in -r..r) {
+                val j = i + k
+                if (j < 0 || j >= len) continue
+                val idx = if (horizontal) line * w + j else j * w + line
+                val c = src[idx]
+                sr += (c shr 16) and 0xFF
+                sg += (c shr 8) and 0xFF
+                sb += c and 0xFF
+                cnt++
+            }
+            val di = if (horizontal) line * w + i else i * w + line
+            dst[di] = (0xFF shl 24) or ((sr / cnt) shl 16) or ((sg / cnt) shl 8) or (sb / cnt)
         }
     }
 }
